@@ -35,7 +35,7 @@
 | **Cursor halo** | A glowing ring that shows where your pointer is, and shrinks while you hold the button. |
 | **Spotlight** | Dims the screen except around the cursor. Made for demos and screen recordings. |
 | **High contrast** | Matte trail with a dark outline that stays readable on white pages. |
-| **Letter gestures** | Hold <kbd>⌥</kbd>, draw a letter, release → open/quit an app, run a Shortcut, press keys, open a link, take a screenshot, mute, lock the screen, switch preset, toggle the trail. Trained on *your* handwriting (3 samples per letter), recognized fully on-device. |
+| **Letter gestures** | Hold <kbd>⌥</kbd>, draw a letter, release → open/quit an app, run a Shortcut, press keys, open a link, take a screenshot (opens in Preview), mute, lock the screen, play/pause, Mission Control, sleep the display, switch preset, toggle the trail. Ready-made letters for copy (C), paste (V), undo (Z), close (W), new tab (T), reload (R), minimize (M), Spotlight (O), Finder (F), quit (Q), lock (L), play/pause (K), Mission Control (X) and display sleep (D): just train them. Trained on *your* handwriting (3 samples per letter), recognized fully on-device. |
 | **Global hotkeys** | See below. No extra permission needed. |
 | **Launch at login** | One toggle in Settings. |
 
@@ -86,7 +86,7 @@ open StarCursor.app
 | Gestures *Press keys* and *Lock screen* | **Accessibility** (macOS asks on first use) |
 | Gesture *Toggle mute* | **Automation** prompt the first time |
 
-StarCursor reads only the cursor position and mouse-button state. It **never** records keystrokes, never captures your screen (except the *Screenshot* gesture, which saves to your Desktop), and makes no network requests.
+StarCursor reads only the cursor position and mouse-button state. It **never** records keystrokes, never captures your screen (except the *Screenshot* gesture, which saves to your Desktop and opens it in Preview), and makes no network requests.
 
 ### Uninstall
 

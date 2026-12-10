@@ -2,6 +2,7 @@ import AppKit
 
 enum GestureAction: String, Codable, CaseIterable, Identifiable {
     case openApp, quitApp, runShortcut, pressKeys, openLink, screenshot, mute, lockScreen, nextPreset, toggleTrail
+    case playPause, missionControl, sleepDisplay
     var id: String { rawValue }
     var label: String {
         switch self {
@@ -15,6 +16,9 @@ enum GestureAction: String, Codable, CaseIterable, Identifiable {
         case .lockScreen: "Lock screen"
         case .nextPreset: "Next preset"
         case .toggleTrail: "Toggle trail"
+        case .playPause: "Play / pause"
+        case .missionControl: "Mission Control"
+        case .sleepDisplay: "Sleep display"
         }
     }
     var paramHint: String? {
@@ -141,12 +145,37 @@ final class Gestures: ObservableObject {
     }
 
     private init() {
-        let data = UserDefaults.standard.data(forKey: "bindings")
-        bindings = data.flatMap { try? JSONDecoder().decode([GestureBinding].self, from: $0) } ?? [
-            GestureBinding(letter: "S", action: .screenshot),
-            GestureBinding(letter: "P", action: .nextPreset),
-        ]
+        let d = UserDefaults.standard
+        bindings = d.data(forKey: "bindings").flatMap { try? JSONDecoder().decode([GestureBinding].self, from: $0) } ?? []
+        // Add each default set once (keyed by version), skipping letters already in use, so letters
+        // the user deleted don't come back on the next launch.
+        let have = d.integer(forKey: "defaultsVersion")
+        for (v, set) in Self.defaultSets.enumerated() where v >= have {
+            let used = Set(bindings.map { $0.letter.uppercased() })
+            bindings += set.filter { !used.contains($0.letter) }
+        }
+        d.set(Self.defaultSets.count, forKey: "defaultsVersion")
+        save()   // didSet doesn't fire in init
     }
+
+    static let defaultSets: [[GestureBinding]] = [
+        [GestureBinding(letter: "S", action: .screenshot),
+         GestureBinding(letter: "P", action: .nextPreset)],
+        [GestureBinding(letter: "C", action: .pressKeys, param: "cmd+c"),    // copy
+         GestureBinding(letter: "V", action: .pressKeys, param: "cmd+v"),    // paste
+         GestureBinding(letter: "Z", action: .pressKeys, param: "cmd+z"),    // undo
+         GestureBinding(letter: "W", action: .pressKeys, param: "cmd+w"),    // close tab/window
+         GestureBinding(letter: "T", action: .pressKeys, param: "cmd+t"),    // new tab
+         GestureBinding(letter: "R", action: .pressKeys, param: "cmd+r"),    // reload
+         GestureBinding(letter: "M", action: .pressKeys, param: "cmd+m"),    // minimize
+         GestureBinding(letter: "O", action: .pressKeys, param: "cmd+space"), // Spotlight
+         GestureBinding(letter: "F", action: .openApp, param: "Finder"),
+         GestureBinding(letter: "Q", action: .quitApp),
+         GestureBinding(letter: "L", action: .lockScreen),
+         GestureBinding(letter: "K", action: .playPause),
+         GestureBinding(letter: "X", action: .missionControl),
+         GestureBinding(letter: "D", action: .sleepDisplay)],
+    ]
 
     private func save() { UserDefaults.standard.set(try? JSONEncoder().encode(bindings), forKey: "bindings") }
 
@@ -186,7 +215,7 @@ final class Gestures: ObservableObject {
         case .screenshot:
             let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
             let path = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Desktop/StarCursor \(f.string(from: Date())).png").path
-            shell("/usr/sbin/screencapture", "-x", path)
+            shell("/usr/sbin/screencapture", "-x", "-P", path)   // -P: open the shot in Preview
         case .mute:
             NSAppleScript(source: "set volume output muted not (output muted of (get volume settings))")?.executeAndReturnError(nil)
         case .lockScreen: Keys.press("ctrl+cmd+q")
@@ -196,6 +225,9 @@ final class Gestures: ObservableObject {
         case .toggleTrail:
             let d = UserDefaults.standard
             d.set(!d.bool(forKey: "enabled"), forKey: "enabled")
+        case .playPause: Keys.media(16)   // NX_KEYTYPE_PLAY
+        case .missionControl: shell("/usr/bin/open", "-a", "Mission Control")
+        case .sleepDisplay: shell("/usr/bin/pmset", "displaysleepnow")
         }
     }
 
@@ -233,6 +265,16 @@ enum Keys {
             if let m = mods[part] { flags.insert(m) } else if let k = codes[part] { key = k } else { return nil }
         }
         return key.map { (flags, $0) }
+    }
+
+    /// Media key (play/pause, next…) as a system-defined event; needs no Accessibility.
+    static func media(_ key: Int) {
+        for down in [true, false] {
+            let data = (key << 16) | ((down ? 0xA : 0xB) << 8)
+            NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: down ? 0xA00 : 0xB00),
+                               timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: data, data2: -1)?
+                .cgEvent?.post(tap: .cghidEventTap)
+        }
     }
 
     static func press(_ s: String) {

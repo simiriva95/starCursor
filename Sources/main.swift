@@ -194,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         HotKeys.register()
         TrailEngine.shared.start()
+        _ = Gestures.shared   // load + merge default letters now, not on first gesture
         GestureSampler.shared.start()
     }
 
@@ -274,6 +275,9 @@ if CommandLine.arguments.contains("--selftest") {
     precondition(Recognizer.distance(nl, nline) > Recognizer.threshold, "L vs I must differ")
     precondition(Keys.parse("cmd+shift+4")! == (CGEventFlags([.maskCommand, .maskShift]), 21))
     precondition(Keys.parse("cmd+nope") == nil)
+    let defs = Gestures.defaultSets.flatMap { $0 }
+    precondition(Set(defs.map(\.letter)).count == defs.count, "default letters unique")
+    precondition(defs.allSatisfy { $0.action != .pressKeys || Keys.parse($0.param) != nil }, "default keys parse")
     // GIF timing: 2 frames, 0.1s + 0.3s
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("starcursor-selftest.gif")
     let dst = CGImageDestinationCreateWithURL(url as CFURL, "com.compuserve.gif" as CFString, 2, nil)!
